@@ -1,0 +1,15 @@
+{
+  "model_name": "powershell-ai-assistant",
+  "model_type": "tiny-transformer",
+  "vocab_size": 10000,
+  "hidden_size": 256,
+  "num_hidden_layers": 4,
+  "num_attention_heads": 4,
+  "max_position_embeddings": 512,
+  "training_data_path": "data/training",
+  "model_save_path": "models",
+  "use_gpu": true,
+  "batch_size": 8,
+  "learning_rate": 0.0001,
+  "epochs": 10
+}
