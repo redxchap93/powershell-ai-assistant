@@ -1,5 +1,5 @@
 """
-🚀 Genius PowerShell AI - Zero-Dependency Local AI Model
+Genius PowerShell AI - Zero-Dependency Local AI Model
 Uses OpenAI's GPT4All (pure Python, no torch/DLL hell)
 """
 import subprocess
@@ -7,6 +7,12 @@ import sys
 import os
 import re
 from datetime import datetime
+
+# Set UTF-8 encoding for Windows console
+if sys.platform == 'win32':
+    import codecs
+    sys.stdout = codecs.getwriter('utf-8')(sys.stdout.buffer, 'strict')
+    sys.stderr = codecs.getwriter('utf-8')(sys.stderr.buffer, 'strict')
 
 # Color codes for terminal
 class Colors:
@@ -161,7 +167,7 @@ Command: """
         command = response.strip()
         
         # Clean up common AI mistakes
-        command = re.sub(r'^(Command:|PowerShell:|```powershell|```)\s*', '', command, flags=re.IGNORECASE)
+        command = re.sub(r'^(Command:|PowerShell:|```powershell|```)\\s*', '', command, flags=re.IGNORECASE)
         command = re.sub(r'```$', '', command)
         command = command.split('\n')[0]  # Take first line only
         
@@ -201,7 +207,7 @@ def main():
     
     while True:
         try:
-            user_input = input(f"{Colors.BOLD}{Colors.BLUE}You ❯ {Colors.RESET}").strip()
+            user_input = input(f"{Colors.BOLD}{Colors.BLUE}You > {Colors.RESET}").strip()
             
             if not user_input:
                 continue
