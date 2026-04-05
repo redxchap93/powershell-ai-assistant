@@ -22,6 +22,8 @@ class LightweightPowerShellAI:
             "list.*file": "Get-ChildItem -Path . -File",
             "list.*directory": "Get-ChildItem -Path . -Directory",
             "find.*file": "Get-ChildItem -Path . -Recurse -Filter *.txt",
+            "show.*file": "Get-ChildItem -Path . -File",
+            "count.*file": "Get-ChildItem -Path . -File",
             "create.*folder": "New-Item -Path 'C:\\NewFolder' -ItemType Directory",
             "delete.*file": "Remove-Item -Path 'C:\\file.txt' -Force",
             "copy.*file": "Copy-Item -Path 'C:\\source.txt' -Destination 'C:\\dest.txt'",
@@ -29,18 +31,34 @@ class LightweightPowerShellAI:
             "read.*file": "Get-Content -Path 'C:\\file.txt'",
             "write.*file": "Set-Content -Path 'C:\\file.txt' -Value 'Hello World'",
             
+            # Process operations
+            "show.*process": "Get-Process | Sort-Object CPU -Descending",
+            "list.*process": "Get-Process | Sort-Object CPU -Descending",
+            "running.*process": "Get-Process | Sort-Object CPU -Descending",
+            "stop.*process": "Stop-Process -Name 'ProcessName' -Force",
+            "kill.*process": "Stop-Process -Name 'ProcessName' -Force",
+            
+            # Service operations
+            "show.*service": "Get-Service | Where-Object {$_.Status -eq 'Running'}",
+            "list.*service": "Get-Service | Where-Object {$_.Status -eq 'Running'}",
+            "running.*service": "Get-Service | Where-Object {$_.Status -eq 'Running'}",
+            "restart.*service": "Restart-Service -Name 'ServiceName'",
+            "stop.*service": "Stop-Service -Name 'ServiceName' -Force",
+            
             # System info
             "system.*info": "Get-ComputerInfo",
+            "computer.*info": "Get-ComputerInfo",
             "cpu.*usage": "Get-Counter '\\\\Processor(_Total)\\\\% Processor Time'",
             "memory.*usage": "Get-Counter '\\\\Memory\\\\Available MBytes'",
+            "memory.*info": "Get-Counter '\\\\Memory\\\\Available MBytes'",
             "disk.*space": "Get-PSDrive | Select-Object Name, Used, Free",
+            "disk.*usage": "Get-PSDrive | Select-Object Name, Used, Free",
             "network.*info": "Get-NetIPConfiguration",
-            "process.*list": "Get-Process | Sort-Object CPU -Descending",
-            "service.*list": "Get-Service | Where-Object {$_.Status -eq 'Running'}",
+            "network.*config": "Get-NetIPConfiguration",
+            "network.*status": "Get-NetIPConfiguration",
+            "ip.*config": "Get-NetIPConfiguration",
             
             # Common tasks
-            "restart.*service": "Restart-Service -Name 'ServiceName'",
-            "stop.*process": "Stop-Process -Name 'ProcessName' -Force",
             "check.*update": "Get-WindowsUpdate",
             "install.*package": "Install-Package -Name 'PackageName'",
             "uninstall.*program": "Get-Package -Name 'ProgramName' | Uninstall-Package",
@@ -140,49 +158,82 @@ class LightweightPowerShellAI:
             if re.search(pattern, description_lower):
                 return command
         
-        # If no match, generate a generic suggestion
-        return self.generate_generic_suggestion(description)
+        # If no match, generate a more specific suggestion
+        return self.generate_smart_suggestion(description)
     
-    def generate_generic_suggestion(self, description: str) -> str:
-        """Generate a generic PowerShell suggestion."""
+    def generate_smart_suggestion(self, description: str) -> str:
+        """Generate a smarter PowerShell suggestion based on keywords."""
         words = description.lower().split()
         
-        # Common PowerShell cmdlet prefixes
-        prefixes = ["Get", "Set", "New", "Remove", "Start", "Stop", "Test", "Import", "Export"]
+        # Keyword mapping to commands
+        keyword_commands = {
+            "file": "Get-ChildItem -Path .",
+            "folder": "Get-ChildItem -Path . -Directory",
+            "directory": "Get-ChildItem -Path . -Directory",
+            "process": "Get-Process",
+            "service": "Get-Service",
+            "disk": "Get-PSDrive",
+            "drive": "Get-PSDrive",
+            "memory": "Get-Process | Select-Object WorkingSet",
+            "cpu": "Get-Process | Select-Object CPU",
+            "network": "Get-NetAdapter",
+            "ip": "Get-NetIPAddress",
+            "user": "Get-LocalUser",
+            "group": "Get-LocalGroup",
+            "computer": "Get-ComputerInfo",
+            "system": "Get-ComputerInfo",
+            "event": "Get-EventLog -LogName System -Newest 10",
+            "log": "Get-EventLog -LogName System -Newest 10",
+            "window": "Get-Process | Where-Object {$_.MainWindowTitle}",
+            "package": "Get-Package",
+            "module": "Get-Module -ListAvailable",
+        }
         
-        # Common nouns
-        nouns = ["Process", "Service", "Item", "Content", "Object", "Property", "Computer", "System"]
+        # Check for keywords
+        for word in words:
+            if word in keyword_commands:
+                return keyword_commands[word]
         
-        # Try to construct a cmdlet
-        for prefix in prefixes:
-            for noun in nouns:
-                if any(word in noun.lower() for word in words):
-                    return f"{prefix}-{noun}"
+        # Action-based suggestions
+        if any(word in words for word in ["show", "list", "get", "display", "see"]):
+            if any(word in words for word in ["file", "files"]):
+                return "Get-ChildItem -Path . -File"
+            elif any(word in words for word in ["folder", "folders", "directory", "directories"]):
+                return "Get-ChildItem -Path . -Directory"
+            elif any(word in words for word in ["process", "processes"]):
+                return "Get-Process | Sort-Object CPU -Descending"
         
         # Default fallback
-        return "Get-Help about_common_parameters"
+        return "Get-Command | Where-Object {$_.Name -like '*" + words[0] + "*'} | Select-Object -First 5"
     
     def fix_syntax(self, code: str) -> str:
         """Fix common PowerShell syntax errors."""
-        fixes = [
-            # Missing $ for variables
-            (r"(\W|^)([a-zA-Z_][a-zA-Z0-9_]*)\s*=", r"\1$\2 ="),
-            # Missing quotes for strings
-            (r"=\s*([a-zA-Z_][a-zA-Z0-9_]*)(\s|$)", r"= '\1'\2"),
-            # Fix pipe spacing
-            (r"(\S)\|(\S)", r"\1 | \2"),
-            # Fix parameter spacing
-            (r"(\S)-(\w+)", r"\1 -$2"),
-            # Fix comparison operators
-            (r"(\s)==(\s)", r"\1-eq\2"),
-            (r"(\s)!=(\s)", r"\1-ne\2"),
-            (r"(\s)<(\s)", r"\1-lt\2"),
-            (r"(\s)>(\s)", r"\1-gt\2"),
-        ]
-        
         fixed_code = code
-        for pattern, replacement in fixes:
-            fixed_code = re.sub(pattern, replacement, fixed_code)
+        
+        # Apply fixes in the correct order to avoid conflicts
+        # 1. Fix pipe spacing first
+        fixed_code = re.sub(r'(\S)\|(\S)', r'\1 | \2', fixed_code)
+        
+        # 2. Fix comparison operators
+        fixed_code = re.sub(r'(\s)==(\s)', r'\1-eq\2', fixed_code)
+        fixed_code = re.sub(r'(\s)!=(\s)', r'\1-ne\2', fixed_code)
+        fixed_code = re.sub(r'(\s)<(\s)', r'\1-lt\2', fixed_code)
+        fixed_code = re.sub(r'(\s)>(\s)', r'\1-gt\2', fixed_code)
+        
+        # 3. Missing $ for variables (only for assignment at word boundaries)
+        # Match pattern like: word=value but not Get-Process
+        fixed_code = re.sub(r'(^|[;\s\(])([a-z_][a-z0-9_]*)\s*=', r'\1$\2 =', fixed_code, flags=re.IGNORECASE)
+        
+        # 4. Add quotes for unquoted string values after equals
+        # But not if it's already a $variable or number
+        def quote_value(match):
+            value = match.group(1)
+            trailing = match.group(2)
+            if value.startswith('$') or value.isdigit():
+                return match.group(0)
+            return f"= '{value}'{trailing}"
+        
+        fixed_code = re.sub(r"=\s*([a-zA-Z_][a-zA-Z0-9_]*)(\s|;|$)", quote_value, fixed_code)
         
         return fixed_code
     
